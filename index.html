@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>SwachhGig Jabalpur — Civic Waste Bounty &amp; Geo-Escrow</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Leaflet 1.9.4 CDN -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <style>
+    /* Dark theme overrides for Leaflet popups & controls */
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background-color: #0f172a;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+    }
+    .leaflet-popup-close-button {
+      color: #94a3b8 !important;
+    }
+    .leaflet-popup-close-button:hover {
+      color: #f8fafc !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.85) !important;
+      color: #94a3b8 !important;
+    }
+    .leaflet-control-attribution a {
+      color: #34d399 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Top Header & Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-900/95 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 py-3.5 sm:px-6">
+      <!-- Top Row: Brand, Role Switcher, Balances, Quick Actions -->
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 ring-1 ring-emerald-500/40">
+            <svg class="h-5 w-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.686-6-10a6 6 0 1112 0c0 4.314-6 10-6 10z" />
+              <circle cx="12" cy="11" r="2.2" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg font-bold tracking-tight text-white sm:text-xl">SwachhGig Jabalpur</h1>
+              <span id="header-role-badge" class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400 ring-1 ring-emerald-500/30">
+                Civic Live
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                <span id="header-phone-badge">Partner • +91 9854894580</span>
+                <button
+                  id="change-phone-btn"
+                  type="button"
+                  class="ml-1 text-[10px] font-semibold text-emerald-400 underline decoration-emerald-500/40 underline-offset-2 hover:text-emerald-300"
+                >
+                  Change Phone
+                </button>
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">Geo-verified micro-bounties for cleaner Jabalpur wards</p>
+          </div>
+        </div>
+
+        <!-- Role Switcher, Escrow, Balance & Quick Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Role Switcher Pill -->
+          <div
+            role="group"
+            aria-label="Role Switcher"
+            class="inline-flex items-center rounded-xl border border-slate-700/90 bg-slate-950/90 p-1"
+          >
+            <button
+              id="role-citizen-btn"
+              type="button"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
+            >
+              Citizen View
+            </button>
+            <button
+              id="role-officer-btn"
+              type="button"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
+            >
+              JMC Officer Mode
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-1.5">
+            <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+            <div class="leading-tight">
+              <p class="text-[10px] font-medium uppercase tracking-wider text-slate-400">Locked Escrow</p>
+              <p id="locked-escrow-value" class="text-sm font-bold text-slate-100">₹0</p>
+            </div>
+          </div>
+
+          <div id="header-claimable-card" class="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-1.5">
+            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            <div class="leading-tight">
+              <p class="text-[10px] font-medium uppercase tracking-wider text-emerald-300/80">Claimable Balance</p>
+              <p id="claimable-balance-value" class="text-sm font-bold text-emerald-400">₹0</p>
+            </div>
+          </div>
+
+          <button
+            id="claim-upi-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+            Claim UPI
+          </button>
+
+          <button
+            id="export-geojson-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/50 hover:bg-slate-800 hover:text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+            </svg>
+            Export GeoJSON
+          </button>
+
+          <button
+            id="reset-demo-btn"
+            type="button"
+            title="Reset Demo State"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-red-500/50 hover:text-red-300"
+          >
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Reset Demo State
+          </button>
+        </div>
+      </div>
+
+      <!-- Citizen Navigation Tabs (Shown only in Citizen View) -->
+      <nav id="citizen-nav" aria-label="Citizen Views" class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+        <button
+          id="tab-map"
+          data-tab="map"
+          type="button"
+          class="nav-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+          </svg>
+          Map &amp; Report
+        </button>
+
+        <button
+          id="tab-pickups"
+          data-tab="pickups"
+          type="button"
+          class="nav-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+          Pickup Status
+          <span id="nav-active-count-badge" class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-500/40">
+            0
+          </span>
+        </button>
+
+        <button
+          id="tab-earnings"
+          data-tab="earnings"
+          type="button"
+          class="nav-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          My Earnings
+          <span id="nav-claimable-badge" class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-500/40">
+            ₹0
+          </span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <!-- ==================== CITIZEN WORKFLOW VIEWS ==================== -->
+    <div id="citizen-views">
+      <!-- VIEW 1: MAP & REPORT -->
+      <section id="view-map" class="space-y-5">
+        <!-- Filter & Legend Bar -->
+        <div class="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-wrap items-center gap-2" id="filter-buttons">
+            <span class="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Filter Zones:</span>
+            <button data-filter="All" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">All</button>
+            <button data-filter="Red" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">Red</button>
+            <button data-filter="Green" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">Green</button>
+            <button data-filter="Wet" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">Wet</button>
+            <button data-filter="Dry" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">Dry</button>
+            <button data-filter="E-Waste" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">E-Waste</button>
+            <button data-filter="Hazardous" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">Hazardous</button>
+          </div>
+
+          <!-- Status Legend -->
+          <div class="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-red-500/30"></span>
+              Red = Active Dump
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-yellow-400/30"></span>
+              Yellow = Verifying (3/3)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/30"></span>
+              Green = Cleared
+            </span>
+          </div>
+        </div>
+
+        <!-- Map + Swachh Partner Reporting Grid -->
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <!-- Interactive Leaflet Map Card -->
+          <div class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl lg:col-span-8">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+              <div class="flex items-center gap-2">
+                <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></span>
+                <h2 class="text-sm font-semibold text-slate-200">Jabalpur Waste Hotspots (75m Circles • Click Map to Pin)</h2>
+              </div>
+              <span id="visible-zone-count" class="rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300">
+                4 zones shown
+              </span>
+            </div>
+
+            <!-- Explicit 480px height map container -->
+            <div id="map" class="w-full cursor-crosshair bg-slate-950" style="height: 480px;"></div>
+          </div>
+
+          <!-- Swachh Partner Reporting Panel -->
+          <aside class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl lg:col-span-4">
+            <div>
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-white">Swachh Partner Reporting</h2>
+                <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 ring-1 ring-emerald-500/30">
+                  30m Geofence
+                </span>
+              </div>
+              <p class="mt-1 text-xs text-slate-400">
+                Click anywhere on the map or use GPS. New Red zone = ₹15; merge within 30m (&lt;3 pins) = +₹3; 3/3 turns Yellow; ≥3 blocked.
+              </p>
+
+              <form id="report-form" class="mt-4 space-y-3.5">
+                <!-- One-Tap GPS Location -->
+                <button
+                  id="use-gps-btn"
+                  type="button"
+                  class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                >
+                  <svg class="h-4 w-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+                  </svg>
+                  Use My GPS Location
+                </button>
+
+                <!-- Selected Coordinates -->
+                <div class="rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Selected Coordinates</span>
+                    <span id="geofence-hint" class="text-[11px] font-medium text-emerald-400"></span>
+                  </div>
+                  <p id="selected-coords-display" class="mt-1 font-mono text-xs text-slate-300">
+                    Click on the map to pin location...
+                  </p>
+                </div>
+
+                <!-- Area Name -->
+                <div>
+                  <label for="area-name-input" class="block text-xs font-medium text-slate-300">Area Name</label>
+                  <input
+                    id="area-name-input"
+                    type="text"
+                    placeholder="e.g. Wright Town Lane 4"
+                    class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    required
+                  />
+                </div>
+
+                <!-- Waste Type Dropdown -->
+                <div>
+                  <label for="waste-type-select" class="block text-xs font-medium text-slate-300">Waste Type</label>
+                  <select
+                    id="waste-type-select"
+                    class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  >
+                    <option value="Wet Waste">Wet Waste</option>
+                    <option value="Dry Waste">Dry Waste</option>
+                    <option value="E-Waste">E-Waste</option>
+                    <option value="Hazardous">Hazardous</option>
+                  </select>
+                </div>
+
+                <!-- Optional Photo Upload Preview -->
+                <div>
+                  <label for="photo-upload-input" class="block text-xs font-medium text-slate-300">Photo Evidence (Optional)</label>
+                  <input
+                    id="photo-upload-input"
+                    type="file"
+                    accept="image/*"
+                    class="mt-1 block w-full cursor-pointer rounded-xl border border-slate-700 bg-slate-950 text-xs text-slate-400 file:mr-3 file:cursor-pointer file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-emerald-400 hover:file:bg-slate-700"
+                  />
+                  <div id="photo-preview-container" class="mt-2 hidden overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+                    <img id="photo-preview-img" alt="Uploaded waste preview" class="h-28 w-full object-cover" />
+                  </div>
+                </div>
+
+                <!-- Feedback Banner -->
+                <div id="report-feedback" class="hidden rounded-xl border px-3 py-2 text-xs font-medium"></div>
+
+                <!-- Submit Button -->
+                <button
+                  type="submit"
+                  class="w-full rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                >
+                  Submit Report &amp; Lock Escrow
+                </button>
+              </form>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 2: PICKUP STATUS (Citizen Read-Only Tracking Board) -->
+      <section id="view-pickups" class="hidden space-y-6">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+          <h2 class="text-lg font-bold text-white">Pickup Status Tracker</h2>
+          <p class="mt-0.5 text-xs text-slate-400">
+            Track reported waste hotspots across Jabalpur. Verified cleanups unlock escrow rewards after JMC Officer review.
+          </p>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div class="rounded-2xl border border-red-500/30 bg-red-950/20 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-red-300">Active Dumps (Red)</span>
+              <span class="h-2.5 w-2.5 rounded-full bg-red-500"></span>
+            </div>
+            <p id="summary-red-count" class="mt-2 text-3xl font-bold text-white">0</p>
+          </div>
+
+          <div class="rounded-2xl border border-yellow-500/30 bg-yellow-950/20 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-yellow-300">Verifying (Yellow)</span>
+              <span class="h-2.5 w-2.5 rounded-full bg-yellow-400"></span>
+            </div>
+            <p id="summary-yellow-count" class="mt-2 text-3xl font-bold text-white">0</p>
+          </div>
+
+          <div class="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Cleared (Green)</span>
+              <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+            </div>
+            <p id="summary-green-count" class="mt-2 text-3xl font-bold text-white">0</p>
+          </div>
+        </div>
+
+        <!-- Full-Width Read-Only Zone Cards List -->
+        <div id="pickup-zone-list" class="grid grid-cols-1 gap-4 md:grid-cols-2"></div>
+      </section>
+
+      <!-- VIEW 3: MY EARNINGS & LEADERBOARD -->
+      <section id="view-earnings" class="hidden">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <!-- Left Column: Financial Dashboard & Embedded UPI Payout -->
+          <div class="space-y-6 lg:col-span-6">
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-bold text-white">Financial Dashboard</h2>
+                  <p class="mt-0.5 text-xs text-slate-400">Instant UPI settlement for your JMC-verified cleanups</p>
+                </div>
+                <div class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-1.5 text-xs">
+                  <span id="earnings-phone-badge" class="font-medium text-slate-200">Partner • +91 9854894580</span>
+                  <button
+                    id="earnings-change-phone-btn"
+                    type="button"
+                    class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
+                  >
+                    Change Phone
+                  </button>
+                </div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-4">
+                  <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Locked Escrow</p>
+                  <p id="earnings-locked-escrow" class="mt-1 text-2xl font-bold text-amber-300">₹0</p>
+                  <p class="mt-1 text-[11px] text-slate-500">Pending JMC clearance</p>
+                </div>
+                <div class="rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-4">
+                  <p class="text-xs font-medium uppercase tracking-wider text-emerald-300/80">Claimable Balance</p>
+                  <p id="earnings-claimable-balance" class="mt-1 text-2xl font-bold text-emerald-400">₹0</p>
+                  <p class="mt-1 text-[11px] text-emerald-300/70">Ready for instant UPI</p>
+                </div>
+              </div>
+
+              <!-- Embedded UPI Payout Form -->
+              <form id="embedded-upi-form" class="mt-5 space-y-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                <div class="flex items-center justify-between">
+                  <label for="embedded-upi-input" class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                    Instant UPI Cashout
+                  </label>
+                  <span class="text-[11px] text-emerald-400">0% Platform Fee</span>
+                </div>
+                <div class="flex flex-col gap-2.5 sm:flex-row">
+                  <input
+                    id="embedded-upi-input"
+                    type="text"
+                    placeholder="Enter UPI ID (e.g. partner@okaxis)"
+                    class="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    class="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  >
+                    Cash Out Now
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Recent Activity Log -->
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-white">Recent Activity Log</h3>
+                <span id="activity-count" class="text-xs text-slate-400">0 events</span>
+              </div>
+              <div id="activity-log-list" class="mt-3 max-h-[280px] space-y-2 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+
+          <!-- Right Column: Swachh Gig Makers Leaderboard -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl lg:col-span-6">
+            <div class="border-b border-slate-800 pb-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white">Swachh Gig Makers Leaderboard</h2>
+                <span class="rounded-md bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
+                  Top-3 Weekly Bonus
+                </span>
+              </div>
+              <p class="mt-0.5 text-xs text-slate-400">
+                Ranked strictly by Verified Cleanups (Green zones only) &amp; Total ₹ Earned
+              </p>
+            </div>
+
+            <div id="leaderboard-list" class="mt-4 space-y-3"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== DEDICATED JMC OFFICER PORTAL ==================== -->
+    <div id="officer-portal" class="hidden space-y-6">
+      <!-- JMC Officer Header Banner -->
+      <div class="flex flex-col gap-4 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 p-5 shadow-xl lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex items-start gap-3.5">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 ring-1 ring-amber-500/40">
+            <svg class="h-6 w-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-lg font-bold text-white">JMC Officer Verification Portal</h2>
+              <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300 ring-1 ring-amber-500/40">
+                Authorized Inspector
+              </span>
+            </div>
+            <p class="mt-1 text-xs text-slate-300">
+              Review citizen-reported hotspots, inspect photo evidence, mark zones cleared to release Locked Escrow, and export municipal GeoJSON.
+            </p>
+          </div>
+        </div>
+
+        <!-- Officer Sub-Tabs -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="officer-tab-queue"
+            data-officer-tab="queue"
+            type="button"
+            class="officer-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition"
+          >
+            Verification Queue
+            <span id="officer-pending-badge" class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-500/40">
+              0
+            </span>
+          </button>
+          <button
+            id="officer-tab-map"
+            data-officer-tab="map"
+            type="button"
+            class="officer-tab inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition"
+          >
+            Ward Map &amp; GeoJSON
+          </button>
+        </div>
+      </div>
+
+      <!-- Officer Sub-View 1: Verification Queue -->
+      <div id="officer-view-queue" class="space-y-5">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div class="rounded-2xl border border-yellow-500/30 bg-yellow-950/20 p-4">
+            <p class="text-xs font-semibold uppercase tracking-wider text-yellow-300">Priority Verifying (3/3)</p>
+            <p id="officer-yellow-count" class="mt-2 text-3xl font-bold text-white">0</p>
+          </div>
+          <div class="rounded-2xl border border-red-500/30 bg-red-950/20 p-4">
+            <p class="text-xs font-semibold uppercase tracking-wider text-red-300">Active Dumps (Red)</p>
+            <p id="officer-red-count" class="mt-2 text-3xl font-bold text-white">0</p>
+          </div>
+          <div class="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4">
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Cleared Zones (Green)</p>
+            <p id="officer-green-count" class="mt-2 text-3xl font-bold text-white">0</p>
+          </div>
+        </div>
+
+        <div id="officer-queue-list" class="grid grid-cols-1 gap-4 md:grid-cols-2"></div>
+      </div>
+
+      <!-- Officer Sub-View 2: Ward Map & GeoJSON -->
+      <div id="officer-view-map" class="hidden grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl lg:col-span-8">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+            <div class="flex items-center gap-2">
+              <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+              <h3 class="text-sm font-semibold text-slate-200">JMC Ward Inspection Map (Click Circle to Verify)</h3>
+            </div>
+            <span id="officer-map-count" class="rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300">
+              4 zones
+            </span>
+          </div>
+          <div id="officer-map" class="w-full bg-slate-950" style="height: 480px;"></div>
+        </div>
+
+        <aside class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl lg:col-span-4">
+          <div class="space-y-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Municipal GeoJSON &amp; Ward Audit</h3>
+              <p class="mt-1 text-xs text-slate-400">
+                Export all Jabalpur 75m geofenced zones with status, pin counts, and locked escrow metadata for JMC GIS systems.
+              </p>
+            </div>
+
+            <div class="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">Total Monitored Zones</span>
+                <span id="officer-audit-total" class="font-bold text-white">0</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">Pending Clearance</span>
+                <span id="officer-audit-pending" class="font-bold text-amber-300">0</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">Escrow Held in Wards</span>
+                <span id="officer-audit-escrow" class="font-bold text-emerald-400">₹0</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="officer-export-geojson-btn"
+            type="button"
+            class="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+            </svg>
+            Download Ward GeoJSON
+          </button>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <!-- JMC Officer PIN Modal -->
+  <div id="officer-pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">JMC Officer Verification Access</h3>
+          <p class="mt-1 text-xs text-slate-400">Enter officer PIN to unlock JMC Officer Portal</p>
+        </div>
+        <button id="close-pin-modal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-3 rounded-xl border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-300">
+        Demo PIN: <span class="font-mono font-bold text-amber-200">1234</span>
+      </div>
+
+      <form id="officer-pin-form" class="mt-4 space-y-3">
+        <div>
+          <label for="officer-pin-input" class="block text-xs font-medium text-slate-300">Officer PIN</label>
+          <input
+            id="officer-pin-input"
+            type="password"
+            inputmode="numeric"
+            placeholder="Enter 4-digit PIN"
+            class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            required
+          />
+          <p id="officer-pin-error" class="mt-1.5 hidden text-xs font-medium text-red-400">
+            Incorrect PIN. Please enter 1234.
+          </p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            id="cancel-pin-btn"
+            type="button"
+            class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+          >
+            Unlock Officer Mode
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Optional Partner Phone Switcher Modal -->
+  <div id="phone-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Switch Partner Phone</h3>
+          <p class="mt-1 text-xs text-slate-400">Optional quick switch (no OTP delay for live demo)</p>
+        </div>
+        <button id="close-phone-modal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="phone-form" class="mt-4 space-y-3">
+        <div>
+          <label for="phone-input" class="block text-xs font-medium text-slate-300">10-Digit Mobile Number</label>
+          <input
+            id="phone-input"
+            type="tel"
+            inputmode="numeric"
+            placeholder="9854894580"
+            class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            required
+          />
+          <p class="mt-1 text-[11px] text-slate-400">Default demo number: <span class="font-mono text-emerald-400">9854894580</span></p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            id="cancel-phone-btn"
+            type="button"
+            class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+          >
+            Save Phone
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast"
+    class="pointer-events-none fixed bottom-5 right-5 z-50 translate-y-4 rounded-xl border border-slate-700 bg-slate-900/95 px-4 py-3 text-sm font-medium text-slate-100 opacity-0 shadow-xl transition-all duration-200"
+  ></div>
+
+  <script>
+    const STORAGE_KEY = 'swachhgig_jabalpur_state_v2';
+
+    function getDefaultState() {
+      return {
+        userPhone: '9854894580',
+        lockedEscrow: 54,
+        claimableBalance: 0,
+        activeFilter: 'All',
+        zones: [
+          {
+            id: 'badanpur',
+            name: 'Badanpur',
+            lat: 23.1520,
+            lng: 79.9120,
+            radius: 75,
+            status: 'Red',
+            category: 'Wet Waste',
+            reports: 1,
+            lockedAmount: 15,
+            photoDataUrl: null,
+            description: 'Overflowing organic market waste near Badanpur main lane.',
+          },
+          {
+            id: 'shakti-nagar',
+            name: 'Shakti Nagar',
+            lat: 23.1575,
+            lng: 79.9195,
+            radius: 75,
+            status: 'Yellow',
+            category: 'Dry Waste',
+            reports: 3,
+            lockedAmount: 21,
+            photoDataUrl: null,
+            description: 'Plastic & packaging pileup awaiting JMC verification.',
+          },
+          {
+            id: 'russell-chowk',
+            name: 'Russell Chowk',
+            lat: 23.1656,
+            lng: 79.9355,
+            radius: 75,
+            status: 'Red',
+            category: 'E-Waste',
+            reports: 2,
+            lockedAmount: 18,
+            photoDataUrl: null,
+            description: 'Discarded cables, circuit boards, and batteries behind commercial block.',
+          },
+          {
+            id: 'civic-center',
+            name: 'Civic Center',
+            lat: 23.1686,
+            lng: 79.9338,
+            radius: 75,
+            status: 'Green',
+            category: 'Hazardous',
+            reports: 3,
+            lockedAmount: 0,
+            photoDataUrl: null,
+            description: 'Cleared & sanitized chemical/paint container spot.',
+          },
+        ],
+        partners: [
+          { id: 'p-aarav', name: 'Aarav Patel (Jabalpur)', verifiedCleanups: 14, totalEarned: 320, isCurrentUser: false },
+          { id: 'p-priya', name: 'Priya Verma (Napier Town)', verifiedCleanups: 11, totalEarned: 245, isCurrentUser: false },
+          { id: 'p-rohan', name: 'Rohan Tiwari (Adhartal)', verifiedCleanups: 8, totalEarned: 180, isCurrentUser: false },
+          { id: 'p-sneha', name: 'Sneha Dubey (Garha)', verifiedCleanups: 5, totalEarned: 115, isCurrentUser: false },
+          { id: 'p-you', name: 'You (+91 9854894580)', verifiedCleanups: 0, totalEarned: 0, isCurrentUser: true },
+        ],
+        activityLog: [],
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.zones) || !Array.isArray(parsed.partners)) {
+          return getDefaultState();
+        }
+        if (!Array.isArray(parsed.activityLog)) {
+          parsed.activityLog = [];
+        }
+        if (!parsed.userPhone) {
+          parsed.userPhone = '9854894580';
+        }
+        return parsed;
+      } catch {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore quota errors if an oversized image was attached
+      }
+    }
+
+    let state = loadState();
+    let currentRole = 'citizen'; // Defaults to Citizen View on page load
+    let activeTab = 'map';
+    let officerTab = 'queue';
+    let selectedCoords = null;
+    let previewMarker = null;
+    let pendingPhotoDataUrl = null;
+
+    const STATUS_META = {
+      Red: {
+        label: 'Active Dump',
+        color: '#ef4444',
+        fillColor: '#ef4444',
+        badgeClass: 'bg-red-500/15 text-red-400 ring-red-500/30',
+        dotClass: 'bg-red-500',
+      },
+      Yellow: {
+        label: 'Verifying',
+        color: '#eab308',
+        fillColor: '#eab308',
+        badgeClass: 'bg-yellow-500/15 text-yellow-300 ring-yellow-500/30',
+        dotClass: 'bg-yellow-400',
+      },
+      Green: {
+        label: 'Cleared',
+        color: '#10b981',
+        fillColor: '#10b981',
+        badgeClass: 'bg-emerald-500/15 text-emerald-400 ring-emerald-500/30',
+        dotClass: 'bg-emerald-500',
+      },
+    };
+
+    // --- Citizen Tab Routing (#map, #pickups, #earnings) ---
+    const TAB_SECTIONS = {
+      map: 'view-map',
+      pickups: 'view-pickups',
+      earnings: 'view-earnings',
+    };
+
+    function switchTab(tabName, updateHash = true) {
+      if (!TAB_SECTIONS[tabName]) tabName = 'map';
+      activeTab = tabName;
+
+      Object.entries(TAB_SECTIONS).forEach(([key, sectionId]) => {
+        const el = document.getElementById(sectionId);
+        if (key === tabName) {
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.className = isActive
+          ? 'nav-tab inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 shadow-md shadow-emerald-500/20 transition'
+          : 'nav-tab inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:border-emerald-500/40 hover:text-emerald-300';
+      });
+
+      if (updateHash && window.location.hash !== `#${tabName}`) {
+        window.location.hash = `#${tabName}`;
+      }
+
+      if (tabName === 'map' && currentRole === 'citizen') {
+        setTimeout(() => {
+          map.invalidateSize();
+          renderZones();
+        }, 120);
+      }
+    }
+
+    function getTabFromHash() {
+      const h = window.location.hash.replace('#', '');
+      return TAB_SECTIONS[h] ? h : 'map';
+    }
+
+    document.querySelectorAll('.nav-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab, true));
+    });
+
+    window.addEventListener('hashchange', () => {
+      if (currentRole === 'citizen') {
+        switchTab(getTabFromHash(), false);
+      }
+    });
+
+    // --- Officer Portal Sub-Tabs ---
+    function switchOfficerTab(tabName) {
+      officerTab = tabName === 'map' ? 'map' : 'queue';
+      const queueView = document.getElementById('officer-view-queue');
+      const mapView = document.getElementById('officer-view-map');
+
+      if (officerTab === 'queue') {
+        queueView.classList.remove('hidden');
+        mapView.classList.add('hidden');
+        mapView.classList.remove('grid');
+      } else {
+        queueView.classList.add('hidden');
+        mapView.classList.remove('hidden');
+        mapView.classList.add('grid');
+        setTimeout(() => {
+          officerMap.invalidateSize();
+          renderZones();
+        }, 120);
+      }
+
+      document.querySelectorAll('.officer-tab').forEach((btn) => {
+        const isActive = btn.dataset.officerTab === officerTab;
+        btn.className = isActive
+          ? 'officer-tab inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 shadow-md transition'
+          : 'officer-tab inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:border-amber-500/40 hover:text-amber-300';
+      });
+    }
+
+    document.querySelectorAll('.officer-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchOfficerTab(btn.dataset.officerTab));
+    });
+
+    // --- Leaflet Map Initialization (Citizen Map + Officer Map with Esri Dark Gray) ---
+    function attachEsriDarkLayers(targetMap) {
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+        maxNativeZoom: 16,
+        maxZoom: 19,
+      }).addTo(targetMap);
+
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '',
+        maxNativeZoom: 16,
+        maxZoom: 19,
+      }).addTo(targetMap);
+    }
+
+    const map = L.map('map', {
+      center: [23.1815, 79.9864],
+      zoom: 13,
+      zoomControl: true,
+    });
+    attachEsriDarkLayers(map);
+
+    const officerMap = L.map('officer-map', {
+      center: [23.1815, 79.9864],
+      zoom: 13,
+      zoomControl: true,
+    });
+    attachEsriDarkLayers(officerMap);
+
+    const zonesLayerGroup = L.layerGroup().addTo(map);
+    const officerZonesLayerGroup = L.layerGroup().addTo(officerMap);
+    const circleById = new Map();
+    const officerCircleById = new Map();
+
+    window.addEventListener('load', () => {
+      map.invalidateSize();
+      officerMap.invalidateSize();
+    });
+    setTimeout(() => {
+      map.invalidateSize();
+      officerMap.invalidateSize();
+    }, 100);
+    window.addEventListener('resize', () => {
+      if (currentRole === 'citizen' && activeTab === 'map') map.invalidateSize();
+      if (currentRole === 'officer' && officerTab === 'map') officerMap.invalidateSize();
+    });
+
+    // --- Location Selection Helper & Click-to-Mark / GPS ---
+    function setSelectedLocation(lat, lng, panTo = false) {
+      selectedCoords = { lat, lng };
+
+      if (previewMarker) {
+        previewMarker.setLatLng([lat, lng]);
+      } else {
+        previewMarker = L.circleMarker([lat, lng], {
+          radius: 8,
+          color: '#34d399',
+          fillColor: '#10b981',
+          fillOpacity: 0.9,
+          weight: 2,
+        })
+          .bindTooltip('Selected Pin Location', { direction: 'top' })
+          .addTo(map);
+      }
+
+      if (panTo) {
+        map.setView([lat, lng], Math.max(map.getZoom(), 15), { animate: true });
+      }
+
+      document.getElementById('selected-coords-display').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      updateGeofenceHint(lat, lng);
+    }
+
+    map.on('click', (e) => {
+      setSelectedLocation(e.latlng.lat, e.latlng.lng, false);
+    });
+
+    document.getElementById('use-gps-btn').addEventListener('click', () => {
+      const gpsBtn = document.getElementById('use-gps-btn');
+      const fallbackLat = 23.1815;
+      const fallbackLng = 79.9864;
+
+      if (!navigator.geolocation) {
+        setSelectedLocation(fallbackLat, fallbackLng, true);
+        showReportFeedback('GPS unavailable in this browser — centered on Jabalpur (23.1815, 79.9864).', 'warn');
+        showToast('GPS unavailable; using Jabalpur fallback.');
+        return;
+      }
+
+      gpsBtn.disabled = true;
+      gpsBtn.classList.add('opacity-60', 'cursor-wait');
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsBtn.disabled = false;
+          gpsBtn.classList.remove('opacity-60', 'cursor-wait');
+          const { latitude, longitude } = pos.coords;
+          setSelectedLocation(latitude, longitude, true);
+          showReportFeedback(`GPS location locked (${latitude.toFixed(5)}, ${longitude.toFixed(5)}).`, 'success');
+          showToast('GPS location locked!');
+        },
+        () => {
+          gpsBtn.disabled = false;
+          gpsBtn.classList.remove('opacity-60', 'cursor-wait');
+          setSelectedLocation(fallbackLat, fallbackLng, true);
+          showReportFeedback('Location permission denied or unavailable — centered on Jabalpur (23.1815, 79.9864).', 'warn');
+          showToast('Location denied/unavailable; using Jabalpur fallback.');
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      );
+    });
+
+    function findNearbyActiveZone(lat, lng) {
+      let nearest = null;
+      let minDistance = Infinity;
+      for (const zone of state.zones) {
+        if (zone.status === 'Green') continue;
+        const dist = map.distance([lat, lng], [zone.lat, zone.lng]);
+        if (dist <= 30 && dist < minDistance) {
+          minDistance = dist;
+          nearest = zone;
+        }
+      }
+      return nearest ? { zone: nearest, distance: minDistance } : null;
+    }
+
+    function updateGeofenceHint(lat, lng) {
+      const hintEl = document.getElementById('geofence-hint');
+      const match = findNearbyActiveZone(lat, lng);
+      if (!match) {
+        hintEl.textContent = 'New zone (+₹15)';
+        hintEl.className = 'text-[11px] font-medium text-emerald-400';
+      } else if (match.zone.reports < 3) {
+        hintEl.textContent = `Within 30m of ${match.zone.name} (${match.zone.reports}/3) • +₹3`;
+        hintEl.className = 'text-[11px] font-medium text-amber-300';
+      } else {
+        hintEl.textContent = `Blocked: ${match.zone.name} at 3/3 pins (₹0)`;
+        hintEl.className = 'text-[11px] font-medium text-red-400';
+      }
+    }
+
+    // --- Helpers ---
+    function addActivity(message, deltaText, tone = 'emerald') {
+      state.activityLog.unshift({
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        message,
+        deltaText,
+        tone,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      if (state.activityLog.length > 30) {
+        state.activityLog.length = 30;
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 3200);
+    }
+
+    function showReportFeedback(message, tone) {
+      const el = document.getElementById('report-feedback');
+      el.classList.remove(
+        'hidden',
+        'border-emerald-500/40', 'bg-emerald-950/50', 'text-emerald-300',
+        'border-amber-500/40', 'bg-amber-950/50', 'text-amber-300',
+        'border-red-500/40', 'bg-red-950/50', 'text-red-300'
+      );
+      if (tone === 'error') {
+        el.classList.add('border-red-500/40', 'bg-red-950/50', 'text-red-300');
+      } else if (tone === 'warn') {
+        el.classList.add('border-amber-500/40', 'bg-amber-950/50', 'text-amber-300');
+      } else {
+        el.classList.add('border-emerald-500/40', 'bg-emerald-950/50', 'text-emerald-300');
+      }
+      el.textContent = message;
+    }
+
+    function updateBalancesAndBadges() {
+      document.getElementById('locked-escrow-value').textContent = `₹${state.lockedEscrow}`;
+      document.getElementById('claimable-balance-value').textContent = `₹${state.claimableBalance}`;
+      document.getElementById('earnings-locked-escrow').textContent = `₹${state.lockedEscrow}`;
+      document.getElementById('earnings-claimable-balance').textContent = `₹${state.claimableBalance}`;
+      document.getElementById('nav-claimable-badge').textContent = `₹${state.claimableBalance}`;
+
+      const activeOrVerifying = state.zones.filter((z) => z.status === 'Red' || z.status === 'Yellow').length;
+      document.getElementById('nav-active-count-badge').textContent = String(activeOrVerifying);
+      document.getElementById('officer-pending-badge').textContent = String(activeOrVerifying);
+    }
+
+    function matchesFilter(zone, filter) {
+      if (filter === 'All') return true;
+      if (filter === 'Red' || filter === 'Green') return zone.status === filter;
+      if (filter === 'Wet') return zone.category === 'Wet' || zone.category === 'Wet Waste';
+      if (filter === 'Dry') return zone.category === 'Dry' || zone.category === 'Dry Waste';
+      return zone.category === filter;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function buildPopupHTML(zone, forOfficer = false) {
+      const meta = STATUS_META[zone.status];
+      const photoMarkup = zone.photoDataUrl
+        ? `<img src="${zone.photoDataUrl}" alt="Zone evidence" class="mt-2 h-24 w-full rounded-lg border border-slate-700 object-cover" />`
+        : '';
+
+      const actionMarkup =
+        zone.status === 'Green'
+          ? `<div class="mt-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-center text-[11px] font-medium text-emerald-300">
+               Zone Cleared &amp; Verified
+             </div>`
+          : forOfficer
+            ? `<button onclick="markZoneCleared('${zone.id}')" class="mt-2.5 w-full rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400">
+                 Mark Cleared (Unlock ₹${zone.lockedAmount})
+               </button>`
+            : `<div class="mt-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-center text-[11px] font-medium text-amber-300">
+                 Pending JMC Officer Verification
+               </div>`;
+
+      return `
+        <div class="min-w-[215px] font-sans">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-sm font-bold text-white">${escapeHtml(zone.name)}</h4>
+            <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${meta.badgeClass}">
+              ${meta.label}
+            </span>
+          </div>
+          <p class="mt-1 text-xs text-slate-300">${escapeHtml(zone.description)}</p>
+          ${photoMarkup}
+          <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Type: <strong class="text-slate-200">${escapeHtml(zone.category)}</strong></span>
+            <span>Pins: <strong class="text-slate-200">${zone.reports}/3</strong></span>
+          </div>
+          <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Radius: <strong class="text-slate-200">${zone.radius}m</strong></span>
+            <span>Escrow: <strong class="text-emerald-400">₹${zone.lockedAmount}</strong></span>
+          </div>
+          ${actionMarkup}
+        </div>
+      `;
+    }
+
+    // --- JMC Officer Verification Action ---
+    window.markZoneCleared = function (zoneId) {
+      if (currentRole !== 'officer') {
+        showToast('Switch to JMC Officer Mode (PIN: 1234) to mark zones cleared.');
+        return;
+      }
+      const zone = state.zones.find((z) => z.id === zoneId);
+      if (!zone || zone.status === 'Green') return;
+
+      const payout = zone.lockedAmount || 0;
+      zone.status = 'Green';
+      zone.lockedAmount = 0;
+
+      state.lockedEscrow = Math.max(0, state.lockedEscrow - payout);
+      state.claimableBalance += payout;
+
+      const currentPartner = state.partners.find((p) => p.isCurrentUser);
+      if (currentPartner) {
+        currentPartner.verifiedCleanups += 1;
+        currentPartner.totalEarned += payout;
+      }
+
+      addActivity(`Verified ${zone.name}`, `+₹${payout}`, 'emerald');
+      saveState();
+      renderAll();
+      if (selectedCoords) updateGeofenceHint(selectedCoords.lat, selectedCoords.lng);
+      showToast(`${zone.name} marked Cleared! ₹${payout} moved to Claimable Balance.`);
+    };
+
+    // --- Shortcuts to focus zones on Citizen or Officer Map ---
+    window.viewZoneOnMap = function (zoneId) {
+      const zone = state.zones.find((z) => z.id === zoneId);
+      if (!zone) return;
+
+      if (!matchesFilter(zone, state.activeFilter)) {
+        state.activeFilter = 'All';
+        saveState();
+        renderZones();
+      }
+
+      switchTab('map', true);
+      setTimeout(() => {
+        map.invalidateSize();
+        renderZones();
+        map.setView([zone.lat, zone.lng], 15, { animate: true });
+        const circle = circleById.get(zoneId);
+        if (circle) circle.openPopup();
+      }, 120);
+    };
+
+    window.inspectZoneOnOfficerMap = function (zoneId) {
+      const zone = state.zones.find((z) => z.id === zoneId);
+      if (!zone) return;
+
+      switchOfficerTab('map');
+      setTimeout(() => {
+        officerMap.invalidateSize();
+        renderZones();
+        officerMap.setView([zone.lat, zone.lng], 15, { animate: true });
+        const circle = officerCircleById.get(zoneId);
+        if (circle) circle.openPopup();
+      }, 120);
+    };
+
+    // --- Render Functions ---
+    function renderZones() {
+      zonesLayerGroup.clearLayers();
+      circleById.clear();
+
+      const filteredZones = state.zones.filter((z) => matchesFilter(z, state.activeFilter));
+      document.getElementById('visible-zone-count').textContent =
+        `${filteredZones.length} ${filteredZones.length === 1 ? 'zone' : 'zones'} shown`;
+
+      filteredZones.forEach((zone) => {
+        const meta = STATUS_META[zone.status];
+        const circle = L.circle([zone.lat, zone.lng], {
+          radius: zone.radius,
+          color: meta.color,
+          fillColor: meta.fillColor,
+          fillOpacity: 0.35,
+          weight: 2.5,
+        }).bindPopup(buildPopupHTML(zone, false));
+
+        circle.addTo(zonesLayerGroup);
+        circleById.set(zone.id, circle);
+      });
+
+      // Sync Officer Map with all zones + Officer popups
+      officerZonesLayerGroup.clearLayers();
+      officerCircleById.clear();
+      document.getElementById('officer-map-count').textContent = `${state.zones.length} zones`;
+
+      state.zones.forEach((zone) => {
+        const meta = STATUS_META[zone.status];
+        const circle = L.circle([zone.lat, zone.lng], {
+          radius: zone.radius,
+          color: meta.color,
+          fillColor: meta.fillColor,
+          fillOpacity: 0.35,
+          weight: 2.5,
+        }).bindPopup(buildPopupHTML(zone, true));
+
+        circle.addTo(officerZonesLayerGroup);
+        officerCircleById.set(zone.id, circle);
+      });
+
+      updateFilterButtonStyles();
+    }
+
+    function buildPhotoThumbnail(zone) {
+      return zone.photoDataUrl
+        ? `<img src="${zone.photoDataUrl}" alt="${escapeHtml(zone.name)}" class="h-20 w-24 shrink-0 rounded-xl border border-slate-700 object-cover" />`
+        : `<div class="flex h-20 w-24 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/70 text-[10px] text-slate-500">
+             <svg class="mb-1 h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+               <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+               <circle cx="12" cy="13" r="3" />
+             </svg>
+             No Photo
+           </div>`;
+    }
+
+    function renderPickupStatusView() {
+      const redCount = state.zones.filter((z) => z.status === 'Red').length;
+      const yellowCount = state.zones.filter((z) => z.status === 'Yellow').length;
+      const greenCount = state.zones.filter((z) => z.status === 'Green').length;
+
+      document.getElementById('summary-red-count').textContent = String(redCount);
+      document.getElementById('summary-yellow-count').textContent = String(yellowCount);
+      document.getElementById('summary-green-count').textContent = String(greenCount);
+
+      const container = document.getElementById('pickup-zone-list');
+      container.innerHTML = state.zones
+        .map((zone) => {
+          const meta = STATUS_META[zone.status];
+          const isCleared = zone.status === 'Green';
+
+          return `
+            <article class="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-lg">
+              <div class="flex items-start gap-3.5">
+                ${buildPhotoThumbnail(zone)}
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="truncate text-base font-bold text-white">${escapeHtml(zone.name)}</h3>
+                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.badgeClass}">
+                      <span class="h-1.5 w-1.5 rounded-full ${meta.dotClass}"></span>
+                      ${meta.label}
+                    </span>
+                  </div>
+                  <p class="mt-1 line-clamp-2 text-xs text-slate-400">${escapeHtml(zone.description)}</p>
+                  <div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300">${escapeHtml(zone.category)}</span>
+                    <span class="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300">Pins: ${zone.reports}/3</span>
+                    <span class="rounded-md bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-400">Bounty: ₹${zone.lockedAmount}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800/80 pt-3">
+                <button
+                  type="button"
+                  onclick="viewZoneOnMap('${zone.id}')"
+                  class="rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
+                >
+                  View on Map
+                </button>
+                ${
+                  isCleared
+                    ? `<span class="inline-flex items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-400">
+                         Cleared
+                       </span>`
+                    : `<span class="inline-flex items-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300">
+                         Pending JMC Officer Verification
+                       </span>`
+                }
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderOfficerPortal() {
+      const yellowCount = state.zones.filter((z) => z.status === 'Yellow').length;
+      const redCount = state.zones.filter((z) => z.status === 'Red').length;
+      const greenCount = state.zones.filter((z) => z.status === 'Green').length;
+
+      document.getElementById('officer-yellow-count').textContent = String(yellowCount);
+      document.getElementById('officer-red-count').textContent = String(redCount);
+      document.getElementById('officer-green-count').textContent = String(greenCount);
+
+      document.getElementById('officer-audit-total').textContent = String(state.zones.length);
+      document.getElementById('officer-audit-pending').textContent = String(yellowCount + redCount);
+      document.getElementById('officer-audit-escrow').textContent = `₹${state.lockedEscrow}`;
+
+      // Prioritize Yellow (3/3 Verifying) -> Red -> Green
+      const priorityOrder = { Yellow: 0, Red: 1, Green: 2 };
+      const sortedZones = [...state.zones].sort((a, b) => priorityOrder[a.status] - priorityOrder[b.status]);
+
+      const queueContainer = document.getElementById('officer-queue-list');
+      queueContainer.innerHTML = sortedZones
+        .map((zone) => {
+          const meta = STATUS_META[zone.status];
+          const isCleared = zone.status === 'Green';
+
+          return `
+            <article class="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-lg">
+              <div class="flex items-start gap-3.5">
+                ${buildPhotoThumbnail(zone)}
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="truncate text-base font-bold text-white">${escapeHtml(zone.name)}</h3>
+                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.badgeClass}">
+                      <span class="h-1.5 w-1.5 rounded-full ${meta.dotClass}"></span>
+                      ${meta.label}
+                    </span>
+                  </div>
+                  <p class="mt-1 line-clamp-2 text-xs text-slate-400">${escapeHtml(zone.description)}</p>
+                  <div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300">${escapeHtml(zone.category)}</span>
+                    <span class="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300">Pins: ${zone.reports}/3</span>
+                    <span class="rounded-md bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-300">Escrow: ₹${zone.lockedAmount}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800/80 pt-3">
+                <button
+                  type="button"
+                  onclick="inspectZoneOnOfficerMap('${zone.id}')"
+                  class="rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-amber-500/40 hover:text-amber-300"
+                >
+                  Inspect on Map
+                </button>
+                ${
+                  isCleared
+                    ? `<span class="inline-flex items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-400">
+                         Cleared &amp; Verified
+                       </span>`
+                    : `<button
+                         type="button"
+                         onclick="markZoneCleared('${zone.id}')"
+                         class="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+                       >
+                         Mark Cleared
+                       </button>`
+                }
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderActivityLog() {
+      const container = document.getElementById('activity-log-list');
+      document.getElementById('activity-count').textContent = `${state.activityLog.length} events`;
+
+      if (state.activityLog.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-center text-xs text-slate-400">
+            No transactions yet. Report a dump site, verify a cleanup, or cash out via UPI.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.activityLog
+        .map((item) => {
+          const deltaClass =
+            item.tone === 'amber'
+              ? 'text-amber-300'
+              : item.tone === 'red'
+                ? 'text-red-400'
+                : 'text-emerald-400';
+
+          return `
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
+              <div class="min-w-0">
+                <p class="truncate text-xs font-semibold text-slate-200">${escapeHtml(item.message)}</p>
+                <p class="text-[10px] text-slate-500">${escapeHtml(item.timestamp)}</p>
+              </div>
+              <span class="shrink-0 text-xs font-bold ${deltaClass}">${escapeHtml(item.deltaText)}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderLeaderboard() {
+      const sorted = [...state.partners].sort((a, b) => {
+        if (b.verifiedCleanups !== a.verifiedCleanups) {
+          return b.verifiedCleanups - a.verifiedCleanups;
+        }
+        return b.totalEarned - a.totalEarned;
+      });
+
+      const bonusTags = [
+        { label: 'Gold • ₹250 Bonus', cls: 'bg-amber-400/15 text-amber-300 ring-amber-400/40' },
+        { label: 'Silver • ₹150 Bonus', cls: 'bg-slate-300/15 text-slate-200 ring-slate-300/40' },
+        { label: 'Bronze • ₹100 Bonus', cls: 'bg-orange-500/15 text-orange-300 ring-orange-500/40' },
+      ];
+
+      const container = document.getElementById('leaderboard-list');
+      container.innerHTML = sorted
+        .map((partner, index) => {
+          const rank = index + 1;
+          const bonus = bonusTags[index];
+          const rowHighlight = partner.isCurrentUser
+            ? 'border-emerald-500/50 bg-emerald-950/25'
+            : 'border-slate-800 bg-slate-950/70';
+
+          return `
+            <div class="flex items-center justify-between gap-3 rounded-xl border p-3.5 ${rowHighlight}">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-xs font-bold text-slate-200">
+                  #${rank}
+                </span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="truncate text-sm font-semibold ${partner.isCurrentUser ? 'text-emerald-300' : 'text-white'}">
+                      ${escapeHtml(partner.name)}
+                    </p>
+                    ${
+                      bonus
+                        ? `<span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${bonus.cls}">${bonus.label}</span>`
+                        : ''
+                    }
+                  </div>
+                  <p class="text-xs text-slate-400">
+                    ${partner.verifiedCleanups} Verified Cleanups
+                  </p>
+                </div>
+              </div>
+              <div class="shrink-0 text-right">
+                <p class="text-sm font-bold text-emerald-400">₹${partner.totalEarned}</p>
+                <p class="text-[10px] text-slate-500">Earned</p>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function updateFilterButtonStyles() {
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const isActive = btn.dataset.filter === state.activeFilter;
+        btn.className = isActive
+          ? 'filter-btn rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition'
+          : 'filter-btn rounded-lg border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/40 hover:text-emerald-300';
+      });
+    }
+
+    function renderRoleShell() {
+      const citizenBtn = document.getElementById('role-citizen-btn');
+      const officerBtn = document.getElementById('role-officer-btn');
+      const citizenNav = document.getElementById('citizen-nav');
+      const citizenViews = document.getElementById('citizen-views');
+      const officerPortal = document.getElementById('officer-portal');
+      const claimUpiBtn = document.getElementById('claim-upi-btn');
+      const claimableCard = document.getElementById('header-claimable-card');
+      const roleBadge = document.getElementById('header-role-badge');
+
+      if (currentRole === 'citizen') {
+        citizenBtn.className = 'rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-semibold text-slate-950 shadow-sm transition';
+        officerBtn.className = 'rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-slate-200';
+        citizenNav.classList.remove('hidden');
+        citizenViews.classList.remove('hidden');
+        officerPortal.classList.add('hidden');
+        claimUpiBtn.classList.remove('hidden');
+        claimableCard.classList.remove('hidden');
+        roleBadge.textContent = 'Civic Live';
+        roleBadge.className = 'rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400 ring-1 ring-emerald-500/30';
+
+        if (activeTab === 'map') {
+          setTimeout(() => {
+            map.invalidateSize();
+            renderZones();
+          }, 120);
+        }
+      } else {
+        citizenBtn.className = 'rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-slate-200';
+        officerBtn.className = 'rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-semibold text-slate-950 shadow-sm transition';
+        citizenNav.classList.add('hidden');
+        citizenViews.classList.add('hidden');
+        officerPortal.classList.remove('hidden');
+        claimUpiBtn.classList.add('hidden');
+        claimableCard.classList.add('hidden');
+        roleBadge.textContent = 'JMC Officer';
+        roleBadge.className = 'rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300 ring-1 ring-amber-500/40';
+
+        switchOfficerTab(officerTab);
+      }
+    }
+
+    function renderUserPhone() {
+      const phone = state.userPhone || '9854894580';
+      const label = `Partner • +91 ${phone}`;
+      document.getElementById('header-phone-badge').textContent = label;
+      document.getElementById('earnings-phone-badge').textContent = label;
+
+      const currentPartner = state.partners.find((p) => p.isCurrentUser);
+      if (currentPartner) {
+        currentPartner.name = `You (+91 ${phone})`;
+      }
+    }
+
+    function renderAll() {
+      renderUserPhone();
+      renderRoleShell();
+      updateBalancesAndBadges();
+      renderZones();
+      renderPickupStatusView();
+      renderOfficerPortal();
+      renderActivityLog();
+      renderLeaderboard();
+    }
+
+    // --- Optional Partner Phone Switcher Modal ---
+    const phoneModal = document.getElementById('phone-modal');
+    const phoneInput = document.getElementById('phone-input');
+
+    function openPhoneModal() {
+      phoneInput.value = state.userPhone || '9854894580';
+      phoneModal.classList.remove('hidden');
+      phoneModal.classList.add('flex');
+      setTimeout(() => phoneInput.select(), 50);
+    }
+
+    function closePhoneModal() {
+      phoneModal.classList.add('hidden');
+      phoneModal.classList.remove('flex');
+    }
+
+    document.getElementById('change-phone-btn').addEventListener('click', openPhoneModal);
+    document.getElementById('earnings-change-phone-btn').addEventListener('click', openPhoneModal);
+    document.getElementById('close-phone-modal').addEventListener('click', closePhoneModal);
+    document.getElementById('cancel-phone-btn').addEventListener('click', closePhoneModal);
+    phoneModal.addEventListener('click', (e) => {
+      if (e.target === phoneModal) closePhoneModal();
+    });
+
+    document.getElementById('phone-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const digits = phoneInput.value.replace(/\D/g, '').slice(-10);
+      if (digits.length < 10) {
+        showToast('Please enter a valid 10-digit mobile number.');
+        return;
+      }
+      state.userPhone = digits;
+      saveState();
+      renderAll();
+      closePhoneModal();
+      showToast(`Active partner updated to +91 ${digits}`);
+    });
+
+    // --- Role Switcher & JMC Officer PIN Modal ---
+    const officerPinModal = document.getElementById('officer-pin-modal');
+    const officerPinInput = document.getElementById('officer-pin-input');
+    const officerPinError = document.getElementById('officer-pin-error');
+
+    function openOfficerPinModal() {
+      officerPinInput.value = '';
+      officerPinError.classList.add('hidden');
+      officerPinModal.classList.remove('hidden');
+      officerPinModal.classList.add('flex');
+      setTimeout(() => officerPinInput.focus(), 50);
+    }
+
+    function closeOfficerPinModal() {
+      officerPinModal.classList.add('hidden');
+      officerPinModal.classList.remove('flex');
+    }
+
+    document.getElementById('role-citizen-btn').addEventListener('click', () => {
+      if (currentRole === 'citizen') return;
+      currentRole = 'citizen';
+      renderAll();
+      showToast('Switched to Citizen View.');
+    });
+
+    document.getElementById('role-officer-btn').addEventListener('click', () => {
+      if (currentRole === 'officer') return;
+      openOfficerPinModal();
+    });
+
+    document.getElementById('close-pin-modal').addEventListener('click', closeOfficerPinModal);
+    document.getElementById('cancel-pin-btn').addEventListener('click', closeOfficerPinModal);
+    officerPinModal.addEventListener('click', (e) => {
+      if (e.target === officerPinModal) closeOfficerPinModal();
+    });
+
+    document.getElementById('officer-pin-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (officerPinInput.value.trim() === '1234') {
+        currentRole = 'officer';
+        officerTab = 'queue';
+        closeOfficerPinModal();
+        renderAll();
+        showToast('JMC Officer Mode unlocked!');
+      } else {
+        officerPinError.classList.remove('hidden');
+        officerPinInput.select();
+      }
+    });
+
+    // --- Filter Buttons ---
+    document.getElementById('filter-buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-btn');
+      if (!btn) return;
+      state.activeFilter = btn.dataset.filter;
+      saveState();
+      renderZones();
+    });
+
+    // --- Photo Upload Preview ---
+    document.getElementById('photo-upload-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      const previewContainer = document.getElementById('photo-preview-container');
+      const previewImg = document.getElementById('photo-preview-img');
+      if (!file) {
+        pendingPhotoDataUrl = null;
+        previewContainer.classList.add('hidden');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingPhotoDataUrl = reader.result;
+        previewImg.src = pendingPhotoDataUrl;
+        previewContainer.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // --- Swachh Partner Report Form Submission (30m Geofence & Max 3 Pins Rule) ---
+    document.getElementById('report-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!selectedCoords) {
+        showReportFeedback('Please click on the map or use GPS first to select coordinates.', 'warn');
+        return;
+      }
+
+      const areaName = document.getElementById('area-name-input').value.trim();
+      const wasteType = document.getElementById('waste-type-select').value;
+      if (!areaName) return;
+
+      const { lat, lng } = selectedCoords;
+      const nearby = findNearbyActiveZone(lat, lng);
+
+      if (!nearby) {
+        const newZone = {
+          id: `zone-${Date.now()}`,
+          name: areaName,
+          lat,
+          lng,
+          radius: 75,
+          status: 'Red',
+          category: wasteType,
+          reports: 1,
+          lockedAmount: 15,
+          photoDataUrl: pendingPhotoDataUrl,
+          description: `Partner-reported ${wasteType} hotspot at ${areaName}.`,
+        };
+        state.zones.unshift(newZone);
+        state.lockedEscrow += 15;
+        addActivity(`Reported ${areaName}`, '+₹15 Escrow', 'amber');
+        saveState();
+        renderAll();
+        showReportFeedback(`New Red zone "${areaName}" created (1/3 pins). +₹15 added to Locked Escrow.`, 'success');
+        showToast(`Pinned ${areaName} • +₹15 Locked Escrow`);
+      } else if (nearby.zone.reports < 3) {
+        const target = nearby.zone;
+        target.reports += 1;
+        target.lockedAmount += 3;
+        if (pendingPhotoDataUrl) {
+          target.photoDataUrl = pendingPhotoDataUrl;
+        }
+        if (target.reports >= 3) {
+          target.status = 'Yellow';
+        }
+        state.lockedEscrow += 3;
+        addActivity(`Merged into ${target.name} (${target.reports}/3)`, '+₹3 Escrow', 'amber');
+        saveState();
+        renderAll();
+        const statusNote = target.status === 'Yellow' ? ' Turned Yellow (Verifying)!' : '';
+        showReportFeedback(
+          `Merged into "${target.name}" within 30m (${target.reports}/3 pins).${statusNote} +₹3 added to Locked Escrow.`,
+          'success'
+        );
+        showToast(`Merged into ${target.name} (${target.reports}/3) • +₹3 Escrow`);
+      } else {
+        showReportFeedback(
+          `Blocked: "${nearby.zone.name}" within 30m already has 3/3 pins. Extra pins blocked and ₹0 awarded.`,
+          'error'
+        );
+        showToast(`Blocked: ${nearby.zone.name} already at 3/3 pins (₹0).`);
+        return;
+      }
+
+      document.getElementById('area-name-input').value = '';
+      document.getElementById('photo-upload-input').value = '';
+      pendingPhotoDataUrl = null;
+      document.getElementById('photo-preview-container').classList.add('hidden');
+      updateGeofenceHint(lat, lng);
+    });
+
+    // --- Header Claim UPI shortcut -> switches to My Earnings tab ---
+    document.getElementById('claim-upi-btn').addEventListener('click', () => {
+      if (currentRole !== 'citizen') return;
+      switchTab('earnings', true);
+      setTimeout(() => {
+        document.getElementById('embedded-upi-input').focus();
+      }, 60);
+    });
+
+    // --- Embedded UPI Cashout Form ---
+    document.getElementById('embedded-upi-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (state.claimableBalance <= 0) {
+        showToast('Claimable Balance is ₹0. Earn rewards after JMC Officer clearance.');
+        return;
+      }
+      const upiInput = document.getElementById('embedded-upi-input');
+      const upiId = upiInput.value.trim();
+      if (!upiId) return;
+
+      const paid = state.claimableBalance;
+      state.claimableBalance = 0;
+      addActivity(`UPI Cashout (${upiId})`, `-₹${paid}`, 'red');
+      saveState();
+      renderAll();
+      upiInput.value = '';
+      showToast(`₹${paid} cashed out to ${upiId} via UPI!`);
+    });
+
+    // --- Export GeoJSON ---
+    function exportGeoJsonDownload() {
+      const geojson = {
+        type: 'FeatureCollection',
+        features: state.zones.map((zone) => ({
+          type: 'Feature',
+          geometry: {
+            type: 'Point',
+            coordinates: [zone.lng, zone.lat],
+          },
+          properties: {
+            id: zone.id,
+            name: zone.name,
+            status: zone.status,
+            statusLabel: STATUS_META[zone.status].label,
+            category: zone.category,
+            reports: zone.reports,
+            maxReports: 3,
+            radiusMeters: zone.radius,
+            lockedEscrowInr: zone.lockedAmount,
+            description: zone.description,
+          },
+        })),
+      };
+
+      const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/geo+json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'swachhgig-jabalpur-zones.geojson';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Exported swachhgig-jabalpur-zones.geojson');
+    }
+
+    document.getElementById('export-geojson-btn').addEventListener('click', exportGeoJsonDownload);
+    document.getElementById('officer-export-geojson-btn').addEventListener('click', exportGeoJsonDownload);
+
+    // --- Reset Demo State ---
+    document.getElementById('reset-demo-btn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = getDefaultState();
+      selectedCoords = null;
+      if (previewMarker) {
+        map.removeLayer(previewMarker);
+        previewMarker = null;
+      }
+      document.getElementById('selected-coords-display').textContent = 'Click on the map to pin location...';
+      document.getElementById('geofence-hint').textContent = '';
+      document.getElementById('report-feedback').classList.add('hidden');
+      renderAll();
+      showToast('Demo state reset to defaults.');
+    });
+
+    // --- Initial Render & Hash Route ---
+    renderAll();
+    switchTab(getTabFromHash(), false);
+  </script>
+</body>
+</html>
